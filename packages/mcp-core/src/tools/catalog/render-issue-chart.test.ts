@@ -62,6 +62,7 @@ describe("render_issue_chart", () => {
         "interval": "1m",
         "outsideRetention": [],
         "peak": {
+          "lowConfidence": false,
           "series": "Events",
           "time": "2025-09-10T23:58:00.000Z",
           "value": 235,
@@ -71,6 +72,7 @@ describe("render_issue_chart", () => {
           {
             "count": 421,
             "label": "Events",
+            "lowConfidence": [],
             "total": 421,
             "values": [
               56,
@@ -83,6 +85,7 @@ describe("render_issue_chart", () => {
           {
             "count": null,
             "label": "Users",
+            "lowConfidence": [],
             "total": null,
             "values": [
               13,

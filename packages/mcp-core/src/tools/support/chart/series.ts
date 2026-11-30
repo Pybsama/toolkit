@@ -4,6 +4,7 @@
  */
 import type { EventsTimeSeriesResponse } from "../../../api-client/schema";
 import { UserInputError } from "../../../errors";
+import { isLowConfidence } from "../confidence";
 import { maskQuotedRegions } from "../search-events/utils";
 import type { ChartResult } from "./schema";
 
@@ -125,6 +126,7 @@ export function toChart(
       count: count ?? (isCount(entry.yAxis) ? total : null),
       total,
       values,
+      lowConfidence: indexesWhere(entry.values, isLowConfidence),
     };
   });
 
@@ -140,6 +142,7 @@ export function toChart(
         series: peaked.label,
         time: new Date(bucket.timestamp).toISOString(),
         value,
+        lowConfidence: peaked.lowConfidence.includes(index),
       };
     }
   }

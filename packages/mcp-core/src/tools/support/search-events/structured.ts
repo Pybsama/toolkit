@@ -63,11 +63,15 @@ const timeSeriesSchema = z.object({
     .object({
       time: z.string(),
       value: z.union([z.number(), z.string()]),
+      lowConfidence: z.boolean(),
     })
     .nullable()
     .describe("Highest bucket that is no longer receiving data."),
   ingestion: ingestionSchema,
   bucketCount: z.number(),
+  lowConfidenceBucketCount: z
+    .number()
+    .describe("Buckets with low confidence, out of `bucketCount`."),
   buckets: z
     .array(
       z.object({
@@ -80,6 +84,11 @@ const timeSeriesSchema = z.object({
           .boolean()
           .describe(
             "Starts before the retention window, so older data is missing and the value will not change.",
+          ),
+        lowConfidence: z
+          .boolean()
+          .describe(
+            "Sentry extrapolated the value from too few sampled events to be reliable.",
           ),
       }),
     )
@@ -455,8 +464,15 @@ export function buildStructuredTimeSeriesResult(params: {
   projectSlug: string | null;
   regionUrl: string | null;
 }): StructuredToolOutput<SearchEventsStructuredContent> {
-  const { bucketCount, shown, total, hasFilling, peak, ingestion } =
-    summarizeTimeSeries(params.series, params.yAxis);
+  const {
+    bucketCount,
+    shown,
+    total,
+    hasFilling,
+    peak,
+    ingestion,
+    lowConfidenceCount,
+  } = summarizeTimeSeries(params.series, params.yAxis);
   const { session, timeRange } = params;
   const chartAction = buildSuggestedToolAction({
     toolName: "render_sentry_chart",
@@ -502,15 +518,21 @@ export function buildStructuredTimeSeriesResult(params: {
       total,
       totalIncludesIncompleteBuckets: total !== null && hasFilling,
       peak: peak
-        ? { time: new Date(peak.timestamp).toISOString(), value: peak.rawValue }
+        ? {
+            time: new Date(peak.timestamp).toISOString(),
+            value: peak.rawValue,
+            lowConfidence: peak.lowConfidence,
+          }
         : null,
       ingestion: toStructuredIngestion(ingestion),
       bucketCount,
+      lowConfidenceBucketCount: lowConfidenceCount,
       buckets: shown.map((point) => ({
         time: new Date(point.timestamp).toISOString(),
         value: point.rawValue,
         incomplete: point.filling,
         outsideRetention: point.outsideRetention,
+        lowConfidence: point.lowConfidence,
       })),
     },
     // render_sentry_chart rejects issue filters; render_issue_chart charts an issue

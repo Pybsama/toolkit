@@ -7,6 +7,7 @@ import type {
 import { formatToolCallInstruction } from "../../../internal/tool-helpers/tool-call-formatting";
 import { formatUserGeoSummary } from "../../../internal/user-formatting";
 import { logInfo } from "../../../telem/logging";
+import { isLowConfidence } from "../confidence";
 import { formatDuration } from "../profile/analyzer";
 import {
   type FlexibleEventData,
@@ -999,6 +1000,7 @@ export interface TimeSeriesPoint {
   display: string;
   filling: boolean;
   outsideRetention: boolean;
+  lowConfidence: boolean;
 }
 
 /** One series of an events-timeseries result, with every bucket. */
@@ -1008,6 +1010,7 @@ export interface SeriesSummary {
   total: number | null;
   hasFilling: boolean;
   peak: TimeSeriesPoint | undefined;
+  lowConfidenceCount: number;
 }
 
 interface TimeSeriesSummary extends Omit<SeriesSummary, "points"> {
@@ -1051,6 +1054,7 @@ export function summarizeSeries(
       display: keepsNumber ? numeric.toLocaleString() : String(raw),
       filling: bucket.incomplete && !outsideRetention,
       outsideRetention,
+      lowConfidence: isLowConfidence(bucket),
     };
   });
 
@@ -1071,6 +1075,7 @@ export function summarizeSeries(
         (max, p) => (max === undefined || p.value > max.value ? p : max),
         undefined,
       ),
+    lowConfidenceCount: points.filter((p) => p.lowConfidence).length,
   };
 }
 
@@ -1116,8 +1121,15 @@ export function formatTimeSeriesResults(params: {
     url,
   } = params;
 
-  const { bucketCount, shown, total, hasFilling, peak, ingestion } =
-    summarizeTimeSeries(series, yAxis);
+  const {
+    bucketCount,
+    shown,
+    total,
+    hasFilling,
+    peak,
+    ingestion,
+    lowConfidenceCount,
+  } = summarizeTimeSeries(series, yAxis);
   const truncatedNote =
     bucketCount > shown.length
       ? ` (most recent ${shown.length} of ${bucketCount})`
@@ -1140,7 +1152,14 @@ export function formatTimeSeriesResults(params: {
     );
   }
   if (peak) {
-    lines.push(`- **Peak**: ${peak.display} at ${peak.time}`);
+    lines.push(
+      `- **Peak**: ${peak.display} at ${peak.time}${peak.lowConfidence ? " (low confidence)" : ""}`,
+    );
+  }
+  if (lowConfidenceCount > 0) {
+    lines.push(
+      `- **Low confidence**: ${lowConfidenceCount} of ${bucketCount} buckets`,
+    );
   }
   if (ingestion) {
     lines.push(formatIngestionStatus(ingestion));
@@ -1156,13 +1175,15 @@ export function formatTimeSeriesResults(params: {
     );
     for (const p of shown) {
       const marker = p.filling ? " *" : p.outsideRetention ? " †" : "";
-      lines.push(`| ${p.time} | ${p.display}${marker} |`);
+      const confidence = p.lowConfidence ? " ‡" : "";
+      lines.push(`| ${p.time} | ${p.display}${marker}${confidence} |`);
     }
     // Footnotes describe markers in the visible rows only; older retention
     // buckets may have been cut by MAX_TIME_SERIES_ROWS.
     const shownFilling = shown.some((p) => p.filling);
     const shownOutsideRetention = shown.some((p) => p.outsideRetention);
-    if (shownFilling || shownOutsideRetention) {
+    const shownLowConfidence = shown.some((p) => p.lowConfidence);
+    if (shownFilling || shownOutsideRetention || shownLowConfidence) {
       lines.push("");
     }
     if (shownFilling) {
@@ -1173,6 +1194,11 @@ export function formatTimeSeriesResults(params: {
     if (shownOutsideRetention) {
       lines.push(
         "† Partial bucket: it starts before the retention window, so older data is missing and the value will not change.",
+      );
+    }
+    if (shownLowConfidence) {
+      lines.push(
+        "‡ Low confidence: Sentry extrapolated the value from too few sampled events to be reliable.",
       );
     }
   } else {

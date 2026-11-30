@@ -51,6 +51,7 @@ describe("render_sentry_chart", () => {
         "interval": "15m",
         "outsideRetention": [],
         "peak": {
+          "lowConfidence": false,
           "series": "count()",
           "time": "2025-09-10T23:30:00.000Z",
           "value": 140,
@@ -60,6 +61,7 @@ describe("render_sentry_chart", () => {
           {
             "count": 308,
             "label": "count()",
+            "lowConfidence": [],
             "total": 308,
             "values": [
               56,
@@ -153,10 +155,44 @@ describe("render_sentry_chart", () => {
       "2025-09-11T00:00:00.000Z",
     ]);
     expect(chart.series).toEqual([
-      { label: "2.4.1", count: 40, total: null, values: [120, null] },
-      { label: "(none)", count: 39, total: null, values: [119, null] },
+      {
+        label: "2.4.1",
+        count: 40,
+        total: null,
+        values: [120, null],
+        lowConfidence: [],
+      },
+      {
+        label: "(none)",
+        count: 39,
+        total: null,
+        values: [119, null],
+        lowConfidence: [],
+      },
     ]);
     expect(chart.peak).toBeNull();
+  });
+
+  // The mock samples /cart/checkout so that only its spike has low confidence.
+  it("marks the buckets and peak that have low confidence", async () => {
+    const chart = getStructuredContent<ChartResult>(
+      await renderSentryChart.handler(
+        {
+          ...baseParams,
+          dataset: "spans",
+          query: "transaction:/cart/checkout",
+          yAxis: "p95(span.duration)",
+          period: "7d",
+          interval: null,
+        },
+        context,
+      ),
+    );
+
+    const [series] = chart.series;
+    expect(series?.lowConfidence).toHaveLength(1);
+    expect(chart.peak?.lowConfidence).toBe(true);
+    expect(chart.times[series?.lowConfidence[0] ?? -1]).toBe(chart.peak?.time);
   });
 
   // The errors dataset selects only the `groupBy` columns, so Sentry rejects

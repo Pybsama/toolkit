@@ -399,24 +399,28 @@ describe("search_errors structured output", () => {
           "buckets": [
             {
               "incomplete": false,
+              "lowConfidence": false,
               "outsideRetention": true,
               "time": "2025-09-10T23:00:00.000Z",
               "value": 2,
             },
             {
               "incomplete": false,
+              "lowConfidence": false,
               "outsideRetention": false,
               "time": "2025-09-11T00:00:00.000Z",
               "value": 5,
             },
             {
               "incomplete": false,
+              "lowConfidence": false,
               "outsideRetention": false,
               "time": "2025-09-11T01:00:00.000Z",
               "value": 8,
             },
             {
               "incomplete": true,
+              "lowConfidence": false,
               "outsideRetention": false,
               "time": "2025-09-11T02:00:00.000Z",
               "value": 3,
@@ -428,7 +432,9 @@ describe("search_errors structured output", () => {
             "status": "healthy",
           },
           "interval": "1h",
+          "lowConfidenceBucketCount": 0,
           "peak": {
+            "lowConfidence": false,
             "time": "2025-09-11T01:00:00.000Z",
             "value": 8,
           },
